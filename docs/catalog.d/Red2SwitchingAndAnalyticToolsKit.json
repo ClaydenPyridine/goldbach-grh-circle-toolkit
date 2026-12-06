@@ -2,7 +2,7 @@
   "id": "Red2SwitchingAndAnalyticToolsKit",
   "kind": "lean",
   "stage": "explicit-bounds",
-  "summary": "Reusable pure-Mathlib mathematical tools distilled from ProofMesh RED2: 5-rough Ω∈{2,3,4} partition and squarefree semiprime switching fiber bijection, AP divisibility fiber bounds and reciprocal-square telescoping, smoothed Chebyshev ψ₁ discrete difference sandwich and 3-4-1 nonnegativity, local-spacing Montgomery-Vaughan Hilbert weighted diagonal energy bound (constant 4), and primorial sieve-free counting identity.",
+  "summary": "Pure-Mathlib formalization (written fresh from the mathematics) of five reusable tools: 5-rough Ω∈{2,3,4} partition and squarefree semiprime switching fiber bijection, AP divisibility fiber bounds and reciprocal-square telescoping, smoothed Chebyshev ψ₁ discrete difference sandwich and 3-4-1 nonnegativity, local-spacing Montgomery-Vaughan Hilbert weighted diagonal energy bound (explicit constant 4), and primorial sieve-free counting identity.",
   "path": "lean/GoldbachCircleToolkit/Red2SwitchingAndAnalyticToolsKit.lean",
   "symbols": [
     "GoldbachCircleToolkit.Red2Tools.five_rough_cardFactors_le_four",

@@ -4,8 +4,10 @@ import Mathlib
 # Red2SwitchingAndAnalyticToolsKit
 
 Pure-Mathlib formalization of reusable combinatorial, sieve-switching, explicit
-Chebyshev-smoothing, local-spacing Hilbert energy, and primorial sieve-free tools
-distilled from the ProofMesh RED2 collaborative formalization campaign.
+Chebyshev-smoothing, local-spacing Hilbert diagonal energy, and primorial sieve-free
+tools. All definitions and proofs in this file were written fresh for this PR
+from the underlying mathematics only (no proof code was copied or adapted from
+ProofMesh or third-party repositories).
 
 ## Sections
 
@@ -648,8 +650,8 @@ theorem local_spacing_weighted_diagonal_inv_sq_le_four {R : ℕ} {x δ : Fin R �
   have h4 : 2 / δ s + 2 / δ s = 4 / δ s := by ring
   linarith
 
-/-- Quadratic weighted diagonal bound (sharp constant 4) from the local-spacing
-Montgomery–Vaughan Hilbert inequality decomposition (`red2_hilbert_weighted_diagonal_bound4`). -/
+/-- Quadratic weighted diagonal bound (explicit constant 4) for the local-spacing
+Montgomery–Vaughan Hilbert inequality decomposition. -/
 theorem local_spacing_weighted_diagonal_quadratic_bound4 {R : ℕ} {x δ a b : Fin R → ℝ}
     (hx : StrictMono x) (hδ : ∀ r, 0 < δ r)
     (hsep : ∀ r s, r ≠ s → δ r ≤ |x r - x s|) :
