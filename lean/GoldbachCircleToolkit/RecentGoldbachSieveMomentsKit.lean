@@ -10,30 +10,32 @@ import Mathlib.Tactic.Ring
 /-!
 # RecentGoldbachSieveMomentsKit
 
-Independent pure-Mathlib Lean 4.36.0 formalization of five reusable analytic and
-combinatorial number-theory bridge layers distilled from uncollected Oct–Dec 2026
-arXiv `math.NT` preprints:
+Elementary finite pure-Mathlib Lean 4.36.0 lemmas motivated by five October–December 2026
+arXiv `math.NT` preprints. **No theorem, asymptotic estimate, or prime-distribution result
+from these papers is formalized here**; each section only provides reusable finite algebraic,
+combinatorial, or Markov/Chebyshev helper lemmas that arise when organizing arguments in the
+style of those preprints:
 
-1. **Li–Liu / Guo–Li–Luo–Shen–Yan `(1 + α)` Goldbach–Chen framework** (`arXiv:2612.04463`):
-   monotonicity in `α`, inclusion of binary Goldbach for all `α ≥ 1`, automatic `α = 2`
-   coverage from unordered semiprimes, exact exponent conversion from balanced semiprime
-   bounds `r ≤ (N - p)^((α - 1) / α)`, and finite-plus-asymptotic all-range gluing.
-2. **Li–Liu fourth-moment (`L⁴`) exceptional-set transfer** (`arXiv:2610.26756`):
-   fourth-moment Markov bounds for half-main-term and zero-representation exceptional sets,
-   Cauchy–Schwarz bridge from `L²` to `L⁴`, and unified dual sum/difference exceptional-set
-   counting from a shared minor-arc fourth-moment budget.
-3. **Althöfer–Chen–Perelli–Pintz polynomial-value Goldbach exponents** (`arXiv:2611.09386`):
-   exact degree-dependent exponent law `polyGoldbachExp k` (`1/2, 5/8, 3/4, 1 - 1/(k+1)`),
-   strict monotonicity, `1/2 ≤ polyGoldbachExp k < 1` for all `k ≥ 2`, and injective
-   polynomial-subsequence `L²` exceptional-index transfer.
-4. **Leonetti inverse Goldbach sumset and symmetric-difference bounds** (`arXiv:2610.15758`):
-   finite `2`-fold and `k`-fold sumset cardinality bounds, quantitative duality converting an
-   upper sieve bound on `A` into a lower bound on `B`, and symmetric-difference lower bounds
-   forced by sumset density defects.
-5. **Matomäki–Pandey–Pliego–Teräväinen–Wang short-interval piecewise-linear positivity**
-   (`arXiv:2610.09567`): exact short-interval exponent hierarchy
-   (`1/2 < 19/35 < 11/20 < 3/5 < 5/8 < 1`), finite-endpoint positivity reduction for minima
-   of affine branches on `[u, v]`, and short-interval model-approximation cancellation transfer.
+1. **`(1 + α)` Goldbach–Chen notation and finite/asymptotic gluing**
+   (motivated by Guo–Li–Luo–Shen–Yan, `arXiv:2612.04463`):
+   monotonicity in `α`, inclusion of binary Goldbach for `α ≥ 1`, ordering of semiprime
+   factors for `α = 2`, factor-power exponent conversion `r ≤ (r * q)^((α - 1) / α)`,
+   and combining finite-range and asymptotic hypotheses on even integers `N ≥ 4`.
+2. **General even-power (`2 * m`) finite Markov/Chebyshev exceptional-set bounds**
+   (motivated by Li–Liu, `arXiv:2610.26756` [conditional on a quasi-Riemann hypothesis],
+   and Althöfer–Chen–Perelli–Pintz, `arXiv:2611.09386`):
+   a single general even-power API generalizing
+   `BinaryBridgeAndRecentGoldbachKit.exceptional_set_l2_card_le` (`m = 1`) to arbitrary
+   even exponents `2 * m`, covering half-main-term, zero-representation, shared-budget
+   dual-set, and injective-subsequence counting.
+3. **Elementary finite truncated `k`-fold sumset and symmetric-difference counting**
+   (motivated by Leonetti, `arXiv:2610.15758`):
+   finite `k`-fold truncated sumset cardinality bound `|(A₁ + ⋯ + Aₖ) ∩ [0, x]| ≤ ∏ |Aᵢ ∩ [0, x]|`,
+   `P.card ≤ S.card + (symmDiff S P).card`, and two elementary rearrangements.
+4. **Finite-endpoint affine positivity and triangle-inequality cancellation transfer**
+   (motivated by Matomäki–Pandey–Pliego–Teräväinen–Wang, `arXiv:2610.09567`):
+   endpoint positivity reduction for finite families of affine functions on `[u, v]`
+   and triangle-inequality average cancellation transfer from a model function.
 
 All definitions and proofs are written independently under Apache-2.0 using only targeted
 Mathlib imports and the standard three axioms (`propext`, `Classical.choice`, `Quot.sound`).
@@ -43,15 +45,16 @@ namespace GoldbachCircleToolkit.RecentGoldbachSieveMoments
 
 open scoped BigOperators
 
-/-! ## Section 1: Li–Liu / Guo–Li–Luo–Shen–Yan `(1 + α)` Goldbach–Chen Framework (`arXiv:2612.04463`) -/
+/-! ## Section 1: `(1 + α)` Notation & Gluing Helpers (motivated by `arXiv:2612.04463`) -/
 
-/-- An integer `N` satisfies the Li–Liu `(1 + α)` representation if `N = p + r * q` with `p, q`
-prime, `r = 1` or `r` prime, and `(r : ℝ) ≤ (q : ℝ) ^ (α - 1)`. -/
+/-- An integer `N` satisfies the `(1 + α)` representation property if `N = p + r * q` with
+`p, q` prime, `r = 1` or `r` prime, and `(r : ℝ) ≤ (q : ℝ) ^ (α - 1)`. -/
 def SatisfiesOnePlusAlpha (α : ℝ) (N : ℕ) : Prop :=
   ∃ p q r : ℕ, p.Prime ∧ q.Prime ∧ (r = 1 ∨ r.Prime) ∧
     (r : ℝ) ≤ (q : ℝ) ^ (α - 1) ∧ N = p + r * q
 
-/-- Any binary Goldbach representation `N = p + q` satisfies `1 + α` for every `α ≥ 1`. -/
+/-- Any binary Goldbach representation `N = p + q` satisfies `SatisfiesOnePlusAlpha α N`
+for every `α ≥ 1`. -/
 theorem satisfiesOnePlusAlpha_of_goldbach {α : ℝ} (hα : 1 ≤ α) {N p q : ℕ}
     (hp : p.Prime) (hq : q.Prime) (hN : N = p + q) :
     SatisfiesOnePlusAlpha α N := by
@@ -70,8 +73,8 @@ theorem satisfiesOnePlusAlpha_mono {α β : ℝ} (hαβ : α ≤ β) {N : ℕ}
   have hq1 : (1 : ℝ) ≤ (q : ℝ) := by exact_mod_cast hq.one_le
   exact hbound.trans (Real.rpow_le_rpow_of_exponent_le hq1 (by linarith))
 
-/-- Every Chen `1 + 2` representation `N = p + r * q` (with `r = 1` or `r` prime) automatically
-satisfies `1 + 2` in the Li–Liu sense by ordering the two prime factors when `r` is prime. -/
+/-- Ordering the prime factors of any `N = p + r * q` (with `r = 1` or `r` prime) yields
+`SatisfiesOnePlusAlpha 2 N`. -/
 theorem satisfiesOnePlusAlpha_two_of_semiprime {N p q r : ℕ}
     (hp : p.Prime) (hq : q.Prime) (hr : r = 1 ∨ r.Prime) (hN : N = p + r * q) :
     SatisfiesOnePlusAlpha 2 N := by
@@ -88,9 +91,9 @@ theorem satisfiesOnePlusAlpha_two_of_semiprime {N p q r : ℕ}
         exact_mod_cast Nat.le_of_not_ge hle
       · simpa [Nat.mul_comm] using hN
 
-/-- Exponent-conversion bridge for weighted sieves: if `N = p + r * q` with `p, q, r` prime,
-`α > 1`, and the smaller factor obeys `(r : ℝ) ≤ (r * q : ℝ) ^ ((α - 1) / α)`, then
-`N` satisfies `SatisfiesOnePlusAlpha α N`. -/
+/-- Elementary exponent conversion: if `N = p + r * q` with `p, q, r` prime, `1 < α`, and
+`(r : ℝ) ≤ ((r * q : ℕ) : ℝ) ^ ((α - 1) / α)`, then `(r : ℝ) ≤ (q : ℝ) ^ (α - 1)` and hence
+`SatisfiesOnePlusAlpha α N`. -/
 theorem satisfiesOnePlusAlpha_of_factor_power_bound {α : ℝ} (hα : 1 < α) {N p q r : ℕ}
     (hp : p.Prime) (hq : q.Prime) (hr : r.Prime) (hN : N = p + r * q)
     (hfactor : (r : ℝ) ≤ ((r * q : ℕ) : ℝ) ^ ((α - 1) / α)) :
@@ -112,9 +115,11 @@ theorem satisfiesOnePlusAlpha_of_factor_power_bound {α : ℝ} (hα : 1 < α) {N
   have hrpow_pos : (0 : ℝ) < (r : ℝ) ^ (α - 1) := Real.rpow_pos_of_pos hr_pos (α - 1)
   exact le_of_mul_le_mul_left hpow_le hrpow_pos
 
-/-- Global all-range gluing bridge (`arXiv:2612.04463`): combining finite-range coverage up to
-`N₀` with exponent `α₁` and asymptotic coverage above `N₀` with exponent `α₂` gives uniform
-coverage with exponent `max α₁ α₂` for every even `N ≥ 4`. -/
+/-- Elementary case-split gluing over even integers `N ≥ 4`: given finite-range coverage up to
+`N₀` with exponent `α₁` and asymptotic coverage above `N₀` with exponent `α₂`, every even
+`N ≥ 4` satisfies `SatisfiesOnePlusAlpha (max α₁ α₂) N`. For instance, a finite Goldbach
+check (`α₁ = 1`) up to `N₀` combined with an asymptotic `(1 + α)` sieve bound above `N₀`
+yields a uniform bound for all even `N ≥ 4` with exponent `max 1 α`. -/
 theorem satisfiesOnePlusAlpha_uniform_of_split {α₁ α₂ : ℝ} {N₀ : ℕ}
     (hfin : ∀ N : ℕ, 4 ≤ N → N ≤ N₀ → Even N → SatisfiesOnePlusAlpha α₁ N)
     (hasym : ∀ N : ℕ, N₀ < N → Even N → SatisfiesOnePlusAlpha α₂ N) :
@@ -124,229 +129,114 @@ theorem satisfiesOnePlusAlpha_uniform_of_split {α₁ α₂ : ℝ} {N₀ : ℕ}
   · exact satisfiesOnePlusAlpha_mono (le_max_left α₁ α₂) (hfin N h4 hle hev)
   · exact satisfiesOnePlusAlpha_mono (le_max_right α₁ α₂) (hasym N (Nat.lt_of_not_ge hle) hev)
 
-/-! ## Section 2: Li–Liu Fourth-Moment (`L⁴`) Exceptional-Set Transfer (`arXiv:2610.26756`) -/
+/-! ## Section 2: General Even-Power Finite Markov/Chebyshev Bounds -/
 
-/-- Fourth-moment exceptional-set cardinality bound: on any subset `B ⊆ E` where the main term
-satisfies `c ≤ M n` (`c > 0`) and `R n ≤ M n / 2`, the cardinality of `B` is bounded by
-`16 * (∑ n ∈ E, (R n - M n)^4) / c^4`. -/
-theorem exceptional_set_l4_half_card_le {ι : Type*} [DecidableEq ι]
-    (E B : Finset ι) (R M : ι → ℝ) (c : ℝ)
+private theorem pow_two_mul_nonneg (x : ℝ) (m : ℕ) : 0 ≤ x ^ (2 * m) := by
+  rw [pow_mul]
+  positivity
+
+private theorem pow_two_mul_le_of_le_sub {a x y : ℝ} (m : ℕ) (ha : 0 ≤ a) (h : a ≤ y - x) :
+    a ^ (2 * m) ≤ (x - y) ^ (2 * m) := by
+  have hsq : a ^ 2 ≤ (x - y) ^ 2 := by nlinarith
+  have hpow : (a ^ 2) ^ m ≤ ((x - y) ^ 2) ^ m := pow_le_pow_left₀ (by positivity) hsq m
+  simpa [pow_mul] using hpow
+
+/-- Elementary finite Markov/Chebyshev bound for any even moment `2 * m`:
+on any subset `B ⊆ E` where `c ≤ M n` (`0 < c`) and `R n ≤ M n / 2`,
+`B.card * (c / 2)^(2 * m) ≤ ∑ n ∈ E, (R n - M n)^(2 * m)`.
+
+This generalizes `BinaryBridgeAndRecentGoldbachKit.exceptional_set_l2_card_le` (the `m = 1`
+case) to arbitrary even exponents `2 * m` (e.g., `m = 2` for fourth-moment bounds motivated
+by `arXiv:2610.26756`, which is conditional on a quasi-Riemann hypothesis). It does not
+formalize any analytic moment estimate from that paper. -/
+theorem exceptional_set_even_pow_half_card_le {ι : Type*} [DecidableEq ι]
+    (E B : Finset ι) (R M : ι → ℝ) (c : ℝ) (m : ℕ)
     (hBE : B ⊆ E) (hc : 0 < c)
     (hM : ∀ n ∈ B, c ≤ M n)
     (hfail : ∀ n ∈ B, R n ≤ M n / 2) :
-    (B.card : ℝ) * (c / 2) ^ 4 ≤ ∑ n ∈ E, (R n - M n) ^ 4 := by
-  have hstep : ∀ n ∈ B, (c / 2) ^ 4 ≤ (R n - M n) ^ 4 := by
+    (B.card : ℝ) * (c / 2) ^ (2 * m) ≤ ∑ n ∈ E, (R n - M n) ^ (2 * m) := by
+  have hstep : ∀ n ∈ B, (c / 2) ^ (2 * m) ≤ (R n - M n) ^ (2 * m) := by
     intro n hn
     have hMn : c ≤ M n := hM n hn
     have hRn : R n ≤ M n / 2 := hfail n hn
-    have hgap : c / 2 ≤ M n - R n := by linarith
-    have hsq1 : (c / 2) ^ 2 ≤ (M n - R n) ^ 2 := by nlinarith
-    have hsq2 : ((c / 2) ^ 2) ^ 2 ≤ ((M n - R n) ^ 2) ^ 2 := by nlinarith
-    calc
-      (c / 2) ^ 4 = ((c / 2) ^ 2) ^ 2 := by ring
-      _ ≤ ((M n - R n) ^ 2) ^ 2 := hsq2
-      _ = (R n - M n) ^ 4 := by ring
+    exact pow_two_mul_le_of_le_sub m (by linarith) (by linarith)
   calc
-    (B.card : ℝ) * (c / 2) ^ 4 = ∑ _n ∈ B, (c / 2) ^ 4 := by
+    (B.card : ℝ) * (c / 2) ^ (2 * m) = ∑ _n ∈ B, (c / 2) ^ (2 * m) := by
       rw [Finset.sum_const, nsmul_eq_mul]
-    _ ≤ ∑ n ∈ B, (R n - M n) ^ 4 := Finset.sum_le_sum hstep
-    _ ≤ ∑ n ∈ E, (R n - M n) ^ 4 := Finset.sum_le_sum_of_subset_of_nonneg hBE
-      (fun n _ _ => by positivity)
+    _ ≤ ∑ n ∈ B, (R n - M n) ^ (2 * m) := Finset.sum_le_sum hstep
+    _ ≤ ∑ n ∈ E, (R n - M n) ^ (2 * m) := Finset.sum_le_sum_of_subset_of_nonneg hBE
+      (fun n _ _ => pow_two_mul_nonneg _ m)
 
-/-- Zero-representation fourth-moment exceptional-set bound: if `R n = 0` and `c ≤ M n` (`c > 0`)
-on `B ⊆ E`, then `(B.card : ℝ) * c ^ 4 ≤ ∑ n ∈ E, (R n - M n) ^ 4`. -/
-theorem exceptional_set_l4_zero_card_le {ι : Type*} [DecidableEq ι]
-    (E B : Finset ι) (R M : ι → ℝ) (c : ℝ)
+/-- Elementary finite Markov/Chebyshev bound for any even moment `2 * m` when `R n = 0` on `B`:
+if `B ⊆ E`, `0 < c`, `c ≤ M n`, and `R n = 0` on `B`, then
+`B.card * c^(2 * m) ≤ ∑ n ∈ E, (R n - M n)^(2 * m)`.
+
+Extends the zero-representation case of `BinaryBridgeAndRecentGoldbachKit.exceptional_set_l2_card_le`
+to arbitrary even powers `2 * m`. -/
+theorem exceptional_set_even_pow_zero_card_le {ι : Type*} [DecidableEq ι]
+    (E B : Finset ι) (R M : ι → ℝ) (c : ℝ) (m : ℕ)
     (hBE : B ⊆ E) (hc : 0 < c)
     (hM : ∀ n ∈ B, c ≤ M n)
     (hzero : ∀ n ∈ B, R n = 0) :
-    (B.card : ℝ) * c ^ 4 ≤ ∑ n ∈ E, (R n - M n) ^ 4 := by
-  have hstep : ∀ n ∈ B, c ^ 4 ≤ (R n - M n) ^ 4 := by
+    (B.card : ℝ) * c ^ (2 * m) ≤ ∑ n ∈ E, (R n - M n) ^ (2 * m) := by
+  have hstep : ∀ n ∈ B, c ^ (2 * m) ≤ (R n - M n) ^ (2 * m) := by
     intro n hn
     have hMn : c ≤ M n := hM n hn
-    have h4eq : (R n - M n) ^ 4 = ((M n) ^ 2) ^ 2 := by
-      rw [hzero n hn]
-      ring
-    have hsq : c ^ 2 ≤ (M n) ^ 2 := by nlinarith
-    have h4 : (c ^ 2) ^ 2 ≤ ((M n) ^ 2) ^ 2 := by nlinarith
-    linarith [show c ^ 4 = (c ^ 2) ^ 2 by ring, h4eq]
+    have hRn : R n = 0 := hzero n hn
+    exact pow_two_mul_le_of_le_sub m hc.le (by linarith)
   calc
-    (B.card : ℝ) * c ^ 4 = ∑ _n ∈ B, c ^ 4 := by
+    (B.card : ℝ) * c ^ (2 * m) = ∑ _n ∈ B, c ^ (2 * m) := by
       rw [Finset.sum_const, nsmul_eq_mul]
-    _ ≤ ∑ n ∈ B, (R n - M n) ^ 4 := Finset.sum_le_sum hstep
-    _ ≤ ∑ n ∈ E, (R n - M n) ^ 4 := Finset.sum_le_sum_of_subset_of_nonneg hBE
-      (fun n _ _ => by positivity)
+    _ ≤ ∑ n ∈ B, (R n - M n) ^ (2 * m) := Finset.sum_le_sum hstep
+    _ ≤ ∑ n ∈ E, (R n - M n) ^ (2 * m) := Finset.sum_le_sum_of_subset_of_nonneg hBE
+      (fun n _ _ => pow_two_mul_nonneg _ m)
 
-/-- Finite Cauchy–Schwarz bridge linking `L²` and `L⁴` moments on any finite index set `S`:
-`(∑ k ∈ S, (f k)^2)^2 ≤ S.card * ∑ k ∈ S, (f k)^4`. -/
-theorem sq_l2_moment_le_card_mul_l4_moment {ι : Type*} (S : Finset ι) (f : ι → ℝ) :
-    (∑ k ∈ S, (f k) ^ 2) ^ 2 ≤ (S.card : ℝ) * ∑ k ∈ S, (f k) ^ 4 := by
-  have h := Finset.sum_mul_sq_le_sq_mul_sq S (fun _ => (1 : ℝ)) (fun k => (f k) ^ 2)
-  have h1 : ∑ k ∈ S, (1 : ℝ) * (f k) ^ 2 = ∑ k ∈ S, (f k) ^ 2 := by simp
-  have h2 : ∑ _k ∈ S, (1 : ℝ) ^ 2 = (S.card : ℝ) := by simp
-  have h3 : ∑ k ∈ S, ((f k) ^ 2) ^ 2 = ∑ k ∈ S, (f k) ^ 4 :=
-    Finset.sum_congr rfl (fun k _ => by ring)
-  rw [h1, h2, h3] at h
-  exact h
-
-/-- Dual sum-and-difference exceptional-set transfer (`arXiv:2610.26756`): when both Goldbach sums
-`R₊` and prime differences `R₋` share a common fourth-moment minor-arc bound `B₄`, the combined
-exceptional count `|B₊| + |B₋|` satisfies `(|B₊| + |B₋|) * c⁴ ≤ 2 * B₄`. -/
-theorem dual_sum_diff_l4_exceptional_card_le {ι : Type*} [DecidableEq ι]
-    (E Bplus Bminus : Finset ι) (Rplus Mplus Rminus Mminus : ι → ℝ) (c B4 : ℝ)
+/-- Adding `exceptional_set_even_pow_zero_card_le` for two exceptional subsets `Bplus, Bminus ⊆ E`
+sharing a common even-moment budget `B2m` gives `(|Bplus| + |Bminus|) * c^(2 * m) ≤ 2 * B2m`.
+Elementary finite Markov corollary (does not formalize any result of `arXiv:2610.26756`). -/
+theorem dual_sum_diff_even_pow_exceptional_card_le {ι : Type*} [DecidableEq ι]
+    (E Bplus Bminus : Finset ι) (Rplus Mplus Rminus Mminus : ι → ℝ) (c B2m : ℝ) (m : ℕ)
     (hBp : Bplus ⊆ E) (hBm : Bminus ⊆ E) (hc : 0 < c)
     (hMp : ∀ n ∈ Bplus, c ≤ Mplus n) (hZp : ∀ n ∈ Bplus, Rplus n = 0)
     (hMm : ∀ n ∈ Bminus, c ≤ Mminus n) (hZm : ∀ n ∈ Bminus, Rminus n = 0)
-    (hB4p : ∑ n ∈ E, (Rplus n - Mplus n) ^ 4 ≤ B4)
-    (hB4m : ∑ n ∈ E, (Rminus n - Mminus n) ^ 4 ≤ B4) :
-    ((Bplus.card : ℝ) + (Bminus.card : ℝ)) * c ^ 4 ≤ 2 * B4 := by
-  have hp := (exceptional_set_l4_zero_card_le E Bplus Rplus Mplus c hBp hc hMp hZp).trans hB4p
-  have hm := (exceptional_set_l4_zero_card_le E Bminus Rminus Mminus c hBm hc hMm hZm).trans hB4m
+    (hB2mp : ∑ n ∈ E, (Rplus n - Mplus n) ^ (2 * m) ≤ B2m)
+    (hB2mm : ∑ n ∈ E, (Rminus n - Mminus n) ^ (2 * m) ≤ B2m) :
+    ((Bplus.card : ℝ) + (Bminus.card : ℝ)) * c ^ (2 * m) ≤ 2 * B2m := by
+  have hp := (exceptional_set_even_pow_zero_card_le E Bplus Rplus Mplus c m hBp hc hMp hZp).trans hB2mp
+  have hm := (exceptional_set_even_pow_zero_card_le E Bminus Rminus Mminus c m hBm hc hMm hZm).trans hB2mm
   linarith
 
-/-! ## Section 3: Althöfer–Chen–Perelli–Pintz Polynomial Goldbach Exponents (`arXiv:2611.09386`) -/
-
-/-- The degree-dependent exceptional-set exponent `α_k` from Althöfer–Chen–Perelli–Pintz
-(`arXiv:2611.09386`) for binary Goldbach representations among values `2 * φ(n)` of a degree-`k`
-polynomial (`k ≥ 2`): `1/2` for `k = 2`, `5/8` for `k = 3`, `3/4` for `k = 4`, and
-`1 - 1 / (k + 1)` for `k > 4`. -/
-noncomputable def polyGoldbachExp (k : ℕ) : ℝ :=
-  if k = 2 then 1 / 2
-  else if k = 3 then 5 / 8
-  else if k = 4 then 3 / 4
-  else 1 - 1 / ((k : ℝ) + 1)
-
-theorem polyGoldbachExp_two : polyGoldbachExp 2 = 1 / 2 := by
-  simp [polyGoldbachExp]
-
-theorem polyGoldbachExp_three : polyGoldbachExp 3 = 5 / 8 := by
-  simp [polyGoldbachExp]
-
-theorem polyGoldbachExp_four : polyGoldbachExp 4 = 3 / 4 := by
-  simp [polyGoldbachExp]
-
-theorem polyGoldbachExp_ge_five {k : ℕ} (hk : 5 ≤ k) :
-    polyGoldbachExp k = 1 - 1 / ((k : ℝ) + 1) := by
-  have h2 : k ≠ 2 := by omega
-  have h3 : k ≠ 3 := by omega
-  have h4 : k ≠ 4 := by omega
-  simp [polyGoldbachExp, h2, h3, h4]
-
-/-- For every polynomial degree `k ≥ 2`, `polyGoldbachExp k` is strictly less than `1`, ensuring
-a power-saving exceptional set `N^(α_k + o(1))`. -/
-theorem polyGoldbachExp_lt_one {k : ℕ} (hk : 2 ≤ k) : polyGoldbachExp k < 1 := by
-  by_cases h2 : k = 2
-  · subst h2; rw [polyGoldbachExp_two]; norm_num
-  · by_cases h3 : k = 3
-    · subst h3; rw [polyGoldbachExp_three]; norm_num
-    · by_cases h4 : k = 4
-      · subst h4; rw [polyGoldbachExp_four]; norm_num
-      · have h5 : 5 ≤ k := by omega
-        rw [polyGoldbachExp_ge_five h5]
-        have hpos : (0 : ℝ) < (k : ℝ) + 1 := by positivity
-        have hdiv : (0 : ℝ) < 1 / ((k : ℝ) + 1) := one_div_pos.mpr hpos
-        linarith
-
-/-- For every polynomial degree `k ≥ 2`, `1 / 2 ≤ polyGoldbachExp k`. -/
-theorem polyGoldbachExp_ge_half {k : ℕ} (hk : 2 ≤ k) : (1 / 2 : ℝ) ≤ polyGoldbachExp k := by
-  by_cases h2 : k = 2
-  · subst h2; rw [polyGoldbachExp_two]
-  · by_cases h3 : k = 3
-    · subst h3; rw [polyGoldbachExp_three]; norm_num
-    · by_cases h4 : k = 4
-      · subst h4; rw [polyGoldbachExp_four]; norm_num
-      · have h5 : 5 ≤ k := by omega
-        rw [polyGoldbachExp_ge_five h5]
-        have hkR : (5 : ℝ) ≤ (k : ℝ) := by exact_mod_cast h5
-        have hpos : (0 : ℝ) < (k : ℝ) + 1 := by linarith
-        have hle : 1 / ((k : ℝ) + 1) ≤ 1 / 2 := by
-          rw [one_div_le_one_div hpos (by norm_num : (0 : ℝ) < 2)]
-          linarith
-        linarith
-
-/-- Strict monotonicity of `polyGoldbachExp` on degrees `k ≥ 2`. -/
-theorem polyGoldbachExp_strictMono {j k : ℕ} (hj : 2 ≤ j) (hjk : j < k) :
-    polyGoldbachExp j < polyGoldbachExp k := by
-  by_cases hj2 : j = 2
-  · subst hj2
-    by_cases hk3 : k = 3
-    · subst hk3; rw [polyGoldbachExp_two, polyGoldbachExp_three]; norm_num
-    · by_cases hk4 : k = 4
-      · subst hk4; rw [polyGoldbachExp_two, polyGoldbachExp_four]; norm_num
-      · have hk5 : 5 ≤ k := by omega
-        rw [polyGoldbachExp_two, polyGoldbachExp_ge_five hk5]
-        have hkR : (5 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk5
-        have hpos : (0 : ℝ) < (k : ℝ) + 1 := by linarith
-        have hlt : 1 / ((k : ℝ) + 1) < 1 / 2 := by
-          rw [one_div_lt_one_div hpos (by norm_num : (0 : ℝ) < 2)]
-          linarith
-        linarith
-  · by_cases hj3 : j = 3
-    · subst hj3
-      by_cases hk4 : k = 4
-      · subst hk4; rw [polyGoldbachExp_three, polyGoldbachExp_four]; norm_num
-      · have hk5 : 5 ≤ k := by omega
-        rw [polyGoldbachExp_three, polyGoldbachExp_ge_five hk5]
-        have hkR : (5 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk5
-        have hpos : (0 : ℝ) < (k : ℝ) + 1 := by linarith
-        have hlt : 1 / ((k : ℝ) + 1) < 3 / 8 := by
-          rw [div_lt_div_iff₀ hpos (by norm_num : (0 : ℝ) < 8)]
-          linarith
-        linarith
-    · by_cases hj4 : j = 4
-      · subst hj4
-        have hk5 : 5 ≤ k := by omega
-        rw [polyGoldbachExp_four, polyGoldbachExp_ge_five hk5]
-        have hkR : (5 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk5
-        have hpos : (0 : ℝ) < (k : ℝ) + 1 := by linarith
-        have hlt : 1 / ((k : ℝ) + 1) < 1 / 4 := by
-          rw [one_div_lt_one_div hpos (by norm_num : (0 : ℝ) < 4)]
-          linarith
-        linarith
-      · have hj5 : 5 ≤ j := by omega
-        have hk5 : 5 ≤ k := by omega
-        rw [polyGoldbachExp_ge_five hj5, polyGoldbachExp_ge_five hk5]
-        have hltR : (j : ℝ) < (k : ℝ) := by exact_mod_cast hjk
-        have hjpos : (0 : ℝ) < (j : ℝ) + 1 := by positivity
-        have hkpos : (0 : ℝ) < (k : ℝ) + 1 := by positivity
-        have hdiv : 1 / ((k : ℝ) + 1) < 1 / ((j : ℝ) + 1) := by
-          rw [one_div_lt_one_div hkpos hjpos]
-          linarith
-        linarith
-
-/-- Sparse polynomial-subsequence `L²` exceptional-index transfer (`arXiv:2611.09386`): if `φ`
-is injective on `I` and `B ⊆ I` consists of indices where `R (φ n) = 0` while `c ≤ M (φ n)`,
-then `(B.card : ℝ) * c ^ 2 ≤ ∑ m ∈ I.image φ, (R m - M m) ^ 2`. -/
-theorem sparse_poly_exceptional_card_le {ι κ : Type*} [DecidableEq ι] [DecidableEq κ]
-    (I B : Finset ι) (φ : ι → κ) (R M : κ → ℝ) (c : ℝ)
+/-- Injective-subsequence even-moment Markov bound (motivated by sparse-subsequence counting
+such as `arXiv:2611.09386`, without formalizing any polynomial-Goldbach theorem):
+if `φ` is injective on `I` and `B ⊆ I` satisfies `R (φ n) = 0` and `c ≤ M (φ n)` (`0 < c`),
+then `B.card * c^(2 * m) ≤ ∑ y ∈ I.image φ, (R y - M y)^(2 * m)`. -/
+theorem sparse_inj_even_pow_exceptional_card_le {ι κ : Type*} [DecidableEq ι] [DecidableEq κ]
+    (I B : Finset ι) (φ : ι → κ) (R M : κ → ℝ) (c : ℝ) (m : ℕ)
     (hBI : B ⊆ I) (hinj : Set.InjOn φ (I : Set ι)) (hc : 0 < c)
     (hM : ∀ n ∈ B, c ≤ M (φ n))
     (hzero : ∀ n ∈ B, R (φ n) = 0) :
-    (B.card : ℝ) * c ^ 2 ≤ ∑ m ∈ I.image φ, (R m - M m) ^ 2 := by
+    (B.card : ℝ) * c ^ (2 * m) ≤ ∑ y ∈ I.image φ, (R y - M y) ^ (2 * m) := by
   have hsub : B.image φ ⊆ I.image φ := Finset.image_subset_image hBI
   have hinjB : Set.InjOn φ (B : Set ι) := hinj.mono (by exact_mod_cast hBI)
   have hcard : (B.image φ).card = B.card := Finset.card_image_of_injOn hinjB
-  have hstep : ∀ m ∈ B.image φ, c ^ 2 ≤ (R m - M m) ^ 2 := by
-    intro m hm
-    rcases Finset.mem_image.mp hm with ⟨n, hn, rfl⟩
-    have hMn : c ≤ M (φ n) := hM n hn
-    rw [hzero n hn, zero_sub, neg_sq]
-    nlinarith
-  calc
-    (B.card : ℝ) * c ^ 2 = ((B.image φ).card : ℝ) * c ^ 2 := by rw [hcard]
-    _ = ∑ _m ∈ B.image φ, c ^ 2 := by rw [Finset.sum_const, nsmul_eq_mul]
-    _ ≤ ∑ m ∈ B.image φ, (R m - M m) ^ 2 := Finset.sum_le_sum hstep
-    _ ≤ ∑ m ∈ I.image φ, (R m - M m) ^ 2 :=
-      Finset.sum_le_sum_of_subset_of_nonneg hsub (fun m _ _ => by positivity)
+  have hM' : ∀ y ∈ B.image φ, c ≤ M y := by
+    intro y hy
+    rcases Finset.mem_image.mp hy with ⟨n, hn, rfl⟩
+    exact hM n hn
+  have hzero' : ∀ y ∈ B.image φ, R y = 0 := by
+    intro y hy
+    rcases Finset.mem_image.mp hy with ⟨n, hn, rfl⟩
+    exact hzero n hn
+  rw [← hcard]
+  exact exceptional_set_even_pow_zero_card_le (I.image φ) (B.image φ) R M c m hsub hc hM' hzero'
 
-/-! ## Section 4: Leonetti Inverse Goldbach Sumset & Symmetric-Difference Bounds (`arXiv:2610.15758`) -/
+/-! ## Section 3: Elementary Finite Truncated Sumset & Symmetric-Difference Counting -/
 
 /-- Truncated finite `2`-fold sumset `((A + B) ∩ [0, x])`. -/
 def sumsetTrunc (A B : Finset ℕ) (x : ℕ) : Finset ℕ :=
   (Finset.image₂ (· + ·) A B).filter (· ≤ x)
 
-/-- Cardinality of `(A + B) ∩ [0, x]` is at most `|A ∩ [0, x]| * |B ∩ [0, x]|`. -/
-theorem card_sumsetTrunc_le_mul (A B : Finset ℕ) (x : ℕ) :
+private theorem card_sumsetTrunc_le_mul_aux (A B : Finset ℕ) (x : ℕ) :
     (sumsetTrunc A B x).card ≤ (A.filter (· ≤ x)).card * (B.filter (· ≤ x)).card := by
   have hsub : sumsetTrunc A B x ⊆ Finset.image₂ (· + ·) (A.filter (· ≤ x)) (B.filter (· ≤ x)) := by
     intro s hs
@@ -361,7 +251,7 @@ def kFoldSumset : List (Finset ℕ) → Finset ℕ
   | [] => {0}
   | A :: rest => Finset.image₂ (· + ·) A (kFoldSumset rest)
 
-/-- General `k`-fold truncated sumset bound:
+/-- Elementary `k`-fold truncated sumset cardinality bound:
 `|(A₁ + ⋯ + Aₖ) ∩ [0, x]| ≤ ∏ᵢ |Aᵢ ∩ [0, x]|`. -/
 theorem card_kFoldSumset_filter_le_prod (L : List (Finset ℕ)) (x : ℕ) :
     ((kFoldSumset L).filter (· ≤ x)).card ≤ (L.map (fun A => (A.filter (· ≤ x)).card)).prod := by
@@ -387,8 +277,7 @@ theorem card_kFoldSumset_filter_le_prod (L : List (Finset ℕ)) (x : ℕ) :
             Nat.mul_le_mul_left _ ih
       _ = ((A :: rest).map (fun B => (B.filter (· ≤ x)).card)).prod := by simp
 
-/-- Any target set `P` is covered by a candidate set `S` plus their symmetric difference:
-`|P| ≤ |S| + |symmDiff S P|`. -/
+/-- Elementary symmetric-difference covering inequality: `|P| ≤ |S| + |symmDiff S P|`. -/
 theorem card_le_add_card_symmDiff {α : Type*} [DecidableEq α] (S P : Finset α) :
     P.card ≤ S.card + (symmDiff S P).card := by
   have hsub : P ⊆ S ∪ symmDiff S P := by
@@ -398,10 +287,11 @@ theorem card_le_add_card_symmDiff {α : Type*} [DecidableEq α] (S P : Finset α
     · exact Finset.mem_union_right _ (Finset.mem_symmDiff.mpr (Or.inr ⟨hx, hxS⟩))
   exact (Finset.card_le_card hsub).trans (Finset.card_union_le S (symmDiff S P))
 
-/-- Quantitative inverse-Goldbach duality (`arXiv:2610.15758`, Theorem 1): an upper bound
-`|A ∩ [0, x]| ≤ U` (`U > 0`) together with small symmetric difference
-`|symmDiff (sumsetTrunc A B x) P| ≤ |P| / 2` forces the complementary lower bound
-`|P| / (2 * U) ≤ |B ∩ [0, x]|`. -/
+/-- Elementary rearrangement of `|(A + B) ∩ [0, x]| ≤ |A ∩ [0, x]| * |B ∩ [0, x]|` and
+`|P| ≤ |S| + |symmDiff S P|`: an upper bound `|A ∩ [0, x]| ≤ U` (`0 < U`) together with
+`|symmDiff (sumsetTrunc A B x) P| ≤ |P| / 2` forces `|P| / (2 * U) ≤ |B ∩ [0, x]|`.
+Motivated by inverse-Goldbach counting (`arXiv:2610.15758`); does not formalize Leonetti's
+theorems. -/
 theorem inverse_goldbach_lower_from_upper (A B P : Finset ℕ) (x : ℕ) (U : ℝ)
     (hU : 0 < U)
     (hA : ((A.filter (· ≤ x)).card : ℝ) ≤ U)
@@ -411,7 +301,7 @@ theorem inverse_goldbach_lower_from_upper (A B P : Finset ℕ) (x : ℕ) (U : �
     exact_mod_cast card_le_add_card_symmDiff (sumsetTrunc A B x) P
   have hmul : ((sumsetTrunc A B x).card : ℝ) ≤
       ((A.filter (· ≤ x)).card : ℝ) * ((B.filter (· ≤ x)).card : ℝ) := by
-    exact_mod_cast card_sumsetTrunc_le_mul A B x
+    exact_mod_cast card_sumsetTrunc_le_mul_aux A B x
   have hBnonneg : (0 : ℝ) ≤ ((B.filter (· ≤ x)).card : ℝ) := Nat.cast_nonneg _
   have hAB : ((sumsetTrunc A B x).card : ℝ) ≤ U * ((B.filter (· ≤ x)).card : ℝ) :=
     hmul.trans (mul_le_mul_of_nonneg_right hA hBnonneg)
@@ -419,8 +309,9 @@ theorem inverse_goldbach_lower_from_upper (A B P : Finset ℕ) (x : ℕ) (U : �
   rw [div_le_iff₀ (by positivity : (0 : ℝ) < 2 * U)]
   linarith
 
-/-- Symmetric-difference lower bound from a sumset density defect (`arXiv:2610.15758`, Theorem 2):
-if `|S| ≤ θ * |P|` then `(1 - θ) * |P| ≤ |symmDiff S P|`. -/
+/-- Elementary rearrangement of `|P| ≤ |S| + |symmDiff S P|`: if `|S| ≤ θ * |P|` then
+`(1 - θ) * |P| ≤ |symmDiff S P|`. Motivated by `arXiv:2610.15758`; does not formalize
+Leonetti's theorems. -/
 theorem symmDiff_card_ge_of_density_defect {α : Type*} [DecidableEq α]
     (S P : Finset α) (θ : ℝ) (hS : (S.card : ℝ) ≤ θ * (P.card : ℝ)) :
     (1 - θ) * (P.card : ℝ) ≤ ((symmDiff S P).card : ℝ) := by
@@ -428,18 +319,7 @@ theorem symmDiff_card_ge_of_density_defect {α : Type*} [DecidableEq α]
     exact_mod_cast card_le_add_card_symmDiff S P
   linarith
 
-/-! ## Section 5: Short-Interval Exponent Hierarchy & Piecewise-Linear Positivity (`arXiv:2610.09567`) -/
-
-/-- Exact short-interval exponent hierarchy from Matomäki–Pandey–Pliego–Teräväinen–Wang
-(`arXiv:2610.09567`): Möbius cancellation improves `11/20 → 19/35`, and Gowers uniformity
-of `Λ - Λ_Cramér` improves `5/8 → 3/5`. -/
-theorem short_interval_exponent_hierarchy :
-    (1 / 2 : ℝ) < 19 / 35 ∧
-    (19 / 35 : ℝ) < 11 / 20 ∧
-    (11 / 20 : ℝ) < 3 / 5 ∧
-    (3 / 5 : ℝ) < 5 / 8 ∧
-    (5 / 8 : ℝ) < 1 := by
-  norm_num
+/-! ## Section 4: Finite-Endpoint Affine Positivity & Cancellation Transfer -/
 
 /-- Positivity of a single affine function `a * t + b` on `[u, v]` follows from positivity at
 the two endpoints `u` and `v`. -/
@@ -450,9 +330,10 @@ theorem affine_pos_on_Icc_of_endpoints {a b u v t : ℝ}
   · nlinarith
   · nlinarith
 
-/-- Finite-endpoint positivity reduction (`arXiv:2610.09567`): the pointwise minimum of a
-nonempty finite family of affine functions `aᵢ t + bᵢ` is strictly positive on the entire
-closed interval `[u, v]` if and only if every branch is strictly positive at both `u` and `v`. -/
+/-- Elementary finite-endpoint positivity reduction (motivated by piecewise-linear region checks
+in `arXiv:2610.09567`, without formalizing any prime or Möbius result): a finite family of
+affine functions `aᵢ t + bᵢ` is strictly positive on `[u, v]` if and only if every branch is
+strictly positive at both endpoints `u` and `v`. -/
 theorem finite_affine_min_pos_on_Icc_iff {ι : Type*} (I : Finset ι)
     (a b : ι → ℝ) {u v : ℝ} (huv : u ≤ v) :
     (∀ t, u ≤ t → t ≤ v → ∀ i ∈ I, 0 < a i * t + b i) ↔
@@ -463,9 +344,9 @@ theorem finite_affine_min_pos_on_Icc_iff {ι : Type*} (I : Finset ι)
   · intro hend t hut htv i hi
     exact affine_pos_on_Icc_of_endpoints (hend i hi).1 (hend i hi).2 hut htv
 
-/-- Short-interval cancellation transfer (`arXiv:2610.09567`): if `f` approximates a model `g`
-with average error at most `δ` on a finite interval `I` and `g` itself cancels to within `η`,
-then `f` cancels to within `δ + η` on `I`. -/
+/-- Elementary triangle-inequality cancellation transfer on any finite index set `I`: if `f`
+approximates a model `g` with average discrepancy at most `δ` on `I` and `g` itself cancels
+to within `η`, then `f` cancels to within `δ + η` on `I`. -/
 theorem short_interval_cancellation_of_model_close {ι : Type*}
     (I : Finset ι) (f g : ι → ℝ) (δ η : ℝ)
     (hdiff : |∑ n ∈ I, (f n - g n)| ≤ δ * (I.card : ℝ))
