@@ -1174,6 +1174,143 @@ class RelatedResultsGateTest(unittest.TestCase):
             self.assertNotIn("RELATED", " ".join(rep["problems"]))
 
 
+_KERNEL_KIT = (
+    "import Mathlib\n\n"
+    "namespace GoldbachCircleToolkit.Kernel\n\n"
+    "theorem quadratic_le_of_symmetric_row_cap {I : Type*} (indices : Finset I) (G : I → I → ℝ)\n"
+    "    (a : I → ℝ) {M : ℝ} (hnonneg : ∀ i ∈ indices, ∀ j ∈ indices, 0 ≤ G i j)\n"
+    "    (hsymm : ∀ i ∈ indices, ∀ j ∈ indices, G i j = G j i)\n"
+    "    (hrow : ∀ i ∈ indices, (∑ j ∈ indices, G i j) ≤ M) :\n"
+    "    (∑ i ∈ indices, ∑ j ∈ indices, a i * a j * G i j) ≤ M * ∑ i ∈ indices, a i ^ 2 := by\n"
+    "  nlinarith\n\n"
+    "theorem card_divisors_pos (m : ℕ) (hm : 0 < m) : 0 < m.divisors.card := by\n"
+    "  simp\n\n"
+    "end GoldbachCircleToolkit.Kernel\n"
+)
+
+# The same bound as `Kernel.quadratic_le_of_symmetric_row_cap`, renamed and with the
+# arguments reordered (merged as #241 against main's TwistedFiberShiftsKit; JEV 1.00).
+_RESTATED = (
+    "theorem sum_symmetric_weight_le_of_rows {ι : Type*} (s : Finset ι) (x : ι → ℝ)\n"
+    "    (w : ι → ι → ℝ) {R : ℝ} (hw : ∀ i ∈ s, ∀ j ∈ s, 0 ≤ w i j)\n"
+    "    (hsym : ∀ i ∈ s, ∀ j ∈ s, w i j = w j i) (hrow : ∀ i ∈ s, ∑ j ∈ s, w i j ≤ R) :\n"
+    "    (∑ i ∈ s, ∑ j ∈ s, x i * x j * w i j) ≤ R * ∑ i ∈ s, x i ^ 2 := by\n"
+    "  nlinarith\n\n"
+)
+
+_FRESH = (
+    "theorem sum_fibre_card {ι : Type*} (s : Finset ι) (f : ι → ℕ) (t : Finset ℕ)\n"
+    "    (h : ∀ i ∈ s, f i ∈ t) : ∑ y ∈ t, (s.filter (fun i => f i = y)).card = s.card := by\n"
+    "  simp\n\n"
+)
+
+
+class NearDuplicateBlockTest(unittest.TestCase):
+    """G4 blocks one new public theorem at JEV score NEAR_DUP_BLOCK or above, whatever
+    the rest of its module, unless its docstring names the existing theorem."""
+
+    def _gate4(self, td: str, pr_kit: str, *, modify_base: str | None = None, **kwargs: float) -> dict:
+        base = Path(td) / "base"
+        pr = Path(td) / "pr"
+        _make_minimal_repo(base)
+        (base / "lean" / "GoldbachCircleToolkit" / "KernelKit.lean").write_text(
+            _KERNEL_KIT, encoding="utf-8", newline="\n")
+        if modify_base is not None:
+            (base / "lean" / "GoldbachCircleToolkit" / "FibreKit.lean").write_text(
+                modify_base, encoding="utf-8", newline="\n")
+        shutil.copytree(base, pr)
+        (pr / "lean" / "GoldbachCircleToolkit" / "FibreKit.lean").write_text(
+            pr_kit, encoding="utf-8", newline="\n")
+        return G.run_gate4_math_quality_and_dedup(base, pr, G.diff_trees(base, pr), **kwargs)
+
+    @staticmethod
+    def _kit(*bodies: str) -> str:
+        return ("import Mathlib\n\nnamespace GoldbachCircleToolkit.Fibre\n\n" + "".join(bodies)
+                + "end GoldbachCircleToolkit.Fibre\n")
+
+    @staticmethod
+    def _near(g4: dict) -> list[str]:
+        return [p for p in g4["problems"] if p.startswith(("[NEAR_DUPLICATE", "[REDUNDANT_MODULE_CLONE"))]
+
+    def test_one_restated_theorem_blocks_although_the_module_clone_ratio_does_not(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            g4 = self._gate4(td, self._kit(_RESTATED, _FRESH))
+        self.assertEqual(g4["status"], "FAIL")
+        near = self._near(g4)
+        self.assertEqual(len(near), 1, near)
+        self.assertTrue(near[0].startswith("[NEAR_DUPLICATE_THEOREM:1.00] lean/GoldbachCircleToolkit/FibreKit.lean:5 "))
+        self.assertIn("`GoldbachCircleToolkit.Kernel.quadratic_le_of_symmetric_row_cap` "
+                      "(lean/GoldbachCircleToolkit/KernelKit.lean:5)", near[0])
+        self.assertEqual(g4["substance_metrics"]["lean/GoldbachCircleToolkit/FibreKit.lean"]["public_theorems"], 2)
+
+    def test_a_docstring_that_names_the_existing_theorem_lets_it_through(self) -> None:
+        for name in ("Kernel.quadratic_le_of_symmetric_row_cap",
+                     "GoldbachCircleToolkit.Kernel.quadratic_le_of_symmetric_row_cap",
+                     "KernelKit.quadratic_le_of_symmetric_row_cap"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as td:
+                doc = f"/-- The row-sum bound, restated from `{name}` for weights `w`. -/\n@[simp]\n"
+                g4 = self._gate4(td, self._kit(doc + _RESTATED, _FRESH))
+                self.assertEqual(self._near(g4), [])
+                self.assertTrue(any(w.startswith("[NEAR_DUPLICATE_NAMED:1.00]") for w in g4["warnings"]))
+
+    def test_a_bare_short_name_or_another_comment_does_not(self) -> None:
+        cases = (
+            "/-- Generalises `quadratic_le_of_symmetric_row_cap`. -/\n",
+            "/-- Restates `Kernel.quadratic_le_of_symmetric_row_cap`. -/\n"
+            "theorem helper_one : (1 : ℕ) = 1 := by\n  rfl\n\n"
+            "/- plain comment -/\n",
+        )
+        for doc in cases:
+            with self.subTest(doc=doc), tempfile.TemporaryDirectory() as td:
+                g4 = self._gate4(td, self._kit(doc + _RESTATED, _FRESH))
+                self.assertTrue(any(p.startswith("[NEAR_DUPLICATE_THEOREM:1.00]") for p in self._near(g4)))
+
+    def test_modified_modules_block_only_new_or_changed_theorems(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            # the restatement is already on main: a PR adding another theorem is not blamed for it
+            g4 = self._gate4(td, self._kit(_RESTATED, _FRESH), modify_base=self._kit(_RESTATED))
+            self.assertEqual(self._near(g4), [])
+            self.assertTrue(any(w.startswith("[JEV_NEAR_DUPLICATE:1.00]") for w in g4["warnings"]))
+        with tempfile.TemporaryDirectory() as td:
+            # a PR adding the restatement to an existing module is
+            g4 = self._gate4(td, self._kit(_FRESH, _RESTATED), modify_base=self._kit(_FRESH))
+            near = self._near(g4)
+            self.assertEqual(len(near), 1, near)
+            self.assertIn("sum_symmetric_weight_le_of_rows", near[0])
+
+    def test_below_the_threshold_it_stays_a_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            g4 = self._gate4(td, self._kit(_RESTATED, _FRESH), near_dup_block=1.01)
+        self.assertEqual(self._near(g4), [])
+        self.assertTrue(any(w.startswith("[JEV_NEAR_DUPLICATE:1.00]") for w in g4["warnings"]))
+
+    def test_decl_docstring(self) -> None:
+        src = (
+            "/-- Doc of `a`. -/\n"
+            "theorem a : True := trivial\n"
+            "/- plain -/\n"
+            "theorem b : True := trivial\n"
+            "/-- Doc of `c`,\n  two lines. -/\n"
+            "@[simp]\n"
+            "@[norm_cast] theorem c : True := trivial\n"
+            "theorem d : True := trivial\n"
+        )
+        self.assertEqual(G.decl_docstring(src, 2).strip(), "Doc of `a`.")
+        self.assertEqual(G.decl_docstring(src, 4), "")
+        self.assertEqual(" ".join(G.decl_docstring(src, 8).split()), "Doc of `c`, two lines.")
+        self.assertEqual(G.decl_docstring(src, 9), "")
+        self.assertEqual(G.decl_docstring(src, 1), "")
+
+    def test_docstring_names_theorem(self) -> None:
+        full, mod = "GoldbachCircleToolkit.Red2Tools.minFac_pow_cardFactors_le", "GoldbachCircleToolkit.Red2ToolsKit"
+        self.assertTrue(G.docstring_names_theorem("Special case of `Red2Tools.minFac_pow_cardFactors_le`.", full))
+        self.assertTrue(G.docstring_names_theorem("see @GoldbachCircleToolkit.Red2Tools.minFac_pow_cardFactors_le.", full))
+        self.assertTrue(G.docstring_names_theorem("as in `Red2ToolsKit.minFac_pow_cardFactors_le`", full, mod))
+        self.assertFalse(G.docstring_names_theorem("as in `Red2ToolsKit.minFac_pow_cardFactors_le`", full))
+        self.assertFalse(G.docstring_names_theorem("`minFac_pow_cardFactors_le` for `1 < n`", full, mod))
+        self.assertFalse(G.docstring_names_theorem("`Other.minFac_pow_cardFactors_le`", full, mod))
+
+
 class Gate5PrefixIsolationTest(unittest.TestCase):
     """Ensure `leanchecker -v` runs against an isolated LEAN_PATH when `<mod>.*` child modules exist."""
 

@@ -33,7 +33,9 @@ Six deterministic gates (`evaluate` subcommand):
       * Worked-example & catalog registration gate for new toolkit modules.
       * Alpha-canonicalized AST type deduplicator (catches binder-renamed exact
         duplicates in `O(1)` hash lookup) + fast IDF-weighted token-shingle cosine
-        near-duplicate classifier (`~5 ms`, zero LLM tokens).
+        near-duplicate classifier (`~5 ms`, zero LLM tokens). One new or statement-changed
+        public theorem at `NEAR_DUP_BLOCK` (0.90) or above blocks, unless its docstring
+        names the existing theorem.
   - `G5_LEAN_KERNEL_REPLAY`:
       Computes the minimal incremental topological closure of changed Lean modules,
       compiles with `lean` (enforcing zero compiler warnings on changed modules),
@@ -860,6 +862,44 @@ def _load_all_catalog_paths(root: Path) -> set[str]:
 
 RELATED_WARN_MAX = 5  # per-theorem related-results warnings; the rest are counted, all are in the table
 
+# One new or statement-changed public theorem at this JEV score or above blocks on its own,
+# unless its docstring names the existing theorem (an intended wrapper, specialisation or
+# generalisation). Calibrated on every merged toolkit PR up to #437: see
+# docs/tooling/RELATED_DUPLICATE_CHECK.md, "G4's near-duplicate block (JEV)".
+NEAR_DUP_BLOCK = 0.90
+
+_TRAILING_ATTR_RE = re.compile(r"@\[[^\]]*\]\s*\Z")
+
+
+def decl_docstring(raw_src: str, line: int) -> str:
+    """The `/-- ... -/` docstring right before the declaration starting on `line` (1-based),
+    skipping attribute lines between them; empty if there is none."""
+    head = "".join(raw_src.splitlines(keepends=True)[: max(line - 1, 0)]).rstrip()
+    while True:
+        m = _TRAILING_ATTR_RE.search(head)
+        if not m:
+            break
+        head = head[: m.start()].rstrip()
+    if not head.endswith("-/"):
+        return ""
+    start = head.rfind("/-")  # the comment that ends here: a docstring only if it opens with `/--`
+    return head[start + 3 : -2] if start >= 0 and head.startswith("/--", start) else ""
+
+
+def docstring_names_theorem(doc: str, full_name: str, module: str = "") -> bool:
+    """Whether `doc` names `full_name` by a dotted suffix of at least two components
+    (`Red2Tools.foo`, `GoldbachCircleToolkit.Red2Tools.foo`) or by its kit file and short
+    name (`Red2SwitchingAndAnalyticToolsKit.foo`). A bare short name does not count:
+    a restatement often reuses the short name itself."""
+    parts = full_name.split(".")
+    names = {".".join(parts[i:]) for i in range(len(parts) - 1)}
+    if module:
+        names.add(f"{module.split('.')[-1]}.{parts[-1]}")
+    for tok in re.split(r"[\s`(),;:\[\]{}]+", doc):
+        if tok.lstrip("@").rstrip(".") in names:
+            return True
+    return False
+
 
 def run_gate4_math_quality_and_dedup(
     base_root: Path,
@@ -867,6 +907,7 @@ def run_gate4_math_quality_and_dedup(
     changes: list[dict[str, str]],
     near_dup_warn: float = 0.80,
     near_dup_block_ratio: float = 0.60,
+    near_dup_block: float = NEAR_DUP_BLOCK,
 ) -> dict[str, Any]:
     audit_script = base_root / "scripts" / "audit_statements.py"
     if not audit_script.is_file():
@@ -1033,6 +1074,16 @@ def run_gate4_math_quality_and_dedup(
             problems.append(f"[EMPTY_MODULE] {rel}: declares zero public theorems/lemmas")
             continue
 
+        # Statements of the base version of a modified module: only theorems the PR adds
+        # or whose statement it changes can block as near-duplicates.
+        base_canon: dict[str, str] = {}
+        base_file = base_root / rel
+        if status == "M" and base_file.is_file():
+            base_decls, _ = L.scan_module(mod_name, base_file.read_text(encoding="utf-8", errors="replace"))
+            base_canon = {
+                bd["name"]: alpha_canonical_type(bd["statement"], L) for bd in base_decls if not bd["private"]
+            }
+
         # Check worked-example & catalog registration on newly added pure-Mathlib kits
         if status == "A" and rel.startswith("lean/GoldbachCircleToolkit/"):
             if rel not in catalog_paths:
@@ -1121,6 +1172,21 @@ def run_gate4_math_quality_and_dedup(
                 )
                 if best_score >= 0.92:
                     high_sim_count += 1
+                is_new = status == "A" or base_canon.get(d_name) != canon
+                if is_new and best_score >= near_dup_block:
+                    where = f"`{best_match['name']}` ({best_match['path']}:{best_match['line']})"
+                    doc = decl_docstring(raw, d_line)
+                    if docstring_names_theorem(doc, best_match["name"], best_match["module"]):
+                        warnings.append(
+                            f"[NEAR_DUPLICATE_NAMED:{best_score:.2f}] {rel}:{d_line} `{d_name}` closely resembles "
+                            f"{where}; its docstring names that theorem, so the overlap is taken as intended"
+                        )
+                    else:
+                        problems.append(
+                            f"[NEAR_DUPLICATE_THEOREM:{best_score:.2f}] {rel}:{d_line} `{d_name}` closely resembles "
+                            f"{where}. If it restates that theorem, use the existing one; if it is an intended "
+                            "wrapper, specialisation or generalisation, name the existing theorem in its docstring"
+                        )
 
         # 2e. Proof-body vacuous closure check (`P1` + junk-value proof lemmas)
         for ph in A.scan_proof(raw, refutation=False):
