@@ -16,7 +16,7 @@ open GoldbachCircleToolkit.VaughanHeathBrownKitCore
 
 namespace GoldbachCircleToolkit.VaughanHeathBrownKitCoreDemo
 
-example :
+theorem demo_vaughan_finite_sum_two :
     (∑ n ∈ Finset.Icc 1 2,
         (Λ : ArithmeticFunction Real) n * (if n = 2 then (1 : Real) else 0))
       = vaughanShortTerm 1 2 (fun n => if n = 2 then (1 : Real) else 0)
@@ -25,7 +25,7 @@ example :
           + vaughanTypeIISum 1 1 2 (fun n => if n = 2 then (1 : Real) else 0) :=
   vaughan_finite_sum (fun n => if n = 2 then (1 : Real) else 0) 2 1 1
 
-example :
+theorem demo_vaughan_finite_sum_four :
     (∑ n ∈ Finset.Icc 1 4,
         (Λ : ArithmeticFunction Real) n * (if n = 4 then (1 : Real) else 0))
       = vaughanShortTerm 2 4 (fun n => if n = 4 then (1 : Real) else 0)
@@ -34,7 +34,7 @@ example :
           + vaughanTypeIISum 2 2 4 (fun n => if n = 4 then (1 : Real) else 0) :=
   vaughan_finite_sum (fun n => if n = 4 then (1 : Real) else 0) 4 2 2
 
-example (U V : Nat) :
+theorem demo_vaughan_identity (U V : Nat) :
     (Λ : ArithmeticFunction Real) =
       trunc V (Λ : ArithmeticFunction Real)
         + trunc U (μ : ArithmeticFunction Real) * ArithmeticFunction.log
@@ -45,14 +45,14 @@ example (U V : Nat) :
             * (ζ : ArithmeticFunction Real) :=
   vaughan_identity U V
 
-example (U N : Nat) (F : Nat → Real) :
+theorem demo_vaughan_typeI_double_sum (U N : Nat) (F : Nat → Real) :
     vaughanTypeISum U N F
       = ∑ d ∈ Finset.Icc 1 (min U N),
           ∑ m ∈ Finset.Icc 1 (N / d),
             (μ d : Real) * ArithmeticFunction.log m * F (d * m) :=
   vaughan_typeI_double_sum U N F
 
-example (U V N : Nat) (F : Nat → Real) :
+theorem demo_vaughan_typeII_double_sum (U V N : Nat) (F : Nat → Real) :
     vaughanTypeIISum U V N F
       = ∑ m ∈ Finset.Ioc U N,
           ∑ k ∈ Finset.Ioc V (N / m),
